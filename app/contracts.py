@@ -34,6 +34,7 @@ class State(TypedDict):
     mode: Literal["generate", "evaluate"]
     spec: str
     requirements: list[Requirement]
+    questions: list[str]
     code: str
     tests: str
     test_result: Optional[TestResult]

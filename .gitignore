@@ -1,3 +1,5 @@
 .env
 .venv/
 __pycache__/
+solution.py
+test_solution.py
