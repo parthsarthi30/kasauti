@@ -3,3 +3,6 @@
 __pycache__/
 solution.py
 test_solution.py
+kasauti.db
+.hypothesis/
+.pytest_cache/
