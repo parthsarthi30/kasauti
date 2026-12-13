@@ -15,7 +15,7 @@ def make_state(run_id="r1", **over) -> State:
         "mode": "generate",
         "spec": "Second largest distinct value in a list",
         "requirements": [{"id": "R1", "text": "Return second largest distinct"}],
-        "questions": ["Empty list par kya?"],
+        "questions": ["What should an empty list return?"],
         "code": "def f(x):\n    return None\n",
         "tests": "def test_r1_empty():\n    pass\n",
         "test_result": {

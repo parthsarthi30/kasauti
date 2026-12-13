@@ -1,8 +1,8 @@
 """C7: SQLite storage. save_run, load_run, list_runs.
 
-DB file ka path env var KASAUTI_DB se aata hai, default `kasauti.db`.
-Har call apna connection kholta hai, isliye FastAPI ke threads mein safe hai.
-API key State mein hoti hi nahi; yahan bhi kabhi nahi likhi jaati.
+The database path comes from the KASAUTI_DB env var, default `kasauti.db`.
+Each call opens its own connection, so it is safe across FastAPI threads.
+API keys are not part of State and are never written here.
 """
 import json
 import os
@@ -33,7 +33,7 @@ def _connect() -> sqlite3.Connection:
 
 
 def save_run(state: State) -> None:
-    """Run save karo. Same run_id dobara aaye toh update hota hai, created_at wahi rehta hai."""
+    """Save a run. Saving the same run_id again updates it and keeps created_at."""
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     with closing(_connect()) as conn, conn:  # `with conn` = commit/rollback
         conn.execute(
@@ -50,18 +50,18 @@ def save_run(state: State) -> None:
 
 
 def load_run(run_id: str) -> State:
-    """Run wapas lo. Na mile toh KeyError."""
+    """Load a run. Raises KeyError if it does not exist."""
     with closing(_connect()) as conn:
         row = conn.execute(
             "SELECT state_json FROM runs WHERE run_id = ?", (run_id,)
         ).fetchone()
     if row is None:
-        raise KeyError(f"run {run_id!r} nahi mila")
+        raise KeyError(f"run {run_id!r} not found")
     return json.loads(row[0])
 
 
 def list_runs() -> list[dict]:
-    """Saare runs, naye pehle. History screen ke liye halka summary, poora State nahi."""
+    """All runs, newest first. A short summary for the history screen, not the full State."""
     with closing(_connect()) as conn:
         rows = conn.execute(
             """

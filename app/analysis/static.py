@@ -1,8 +1,7 @@
 """C6: static analysis. analyse(code) -> list[Finding].
 
-Code kabhi execute nahi hota, sirf Ruff, mypy, Bandit aur Radon se padha jaata hai.
+The code is never executed. Ruff, mypy, Bandit and Radon only read it.
 """
-
 import ast
 import json
 import os
@@ -16,7 +15,7 @@ from app.contracts import Finding
 
 FILE_NAME = "solution.py"
 TOOL_TIMEOUT_SECONDS = 60
-COMPLEXITY_LIMIT = 10  # isse upar ho tabhi Radon finding
+COMPLEXITY_LIMIT = 10  # Radon reports only values above this
 
 _MYPY_LINE = re.compile(
     r"^solution\.py:(?P<line>\d+):(?:\d+:)?\s*(?P<level>error|note|warning):\s*(?P<msg>.*?)"
@@ -25,59 +24,42 @@ _MYPY_LINE = re.compile(
 
 
 class AnalysisToolError(RuntimeError):
-    """Koi tool install nahi hai ya time out ho gaya."""
+    """A tool is missing, failed or timed out."""
 
 
 def _run(tool: str, args: list[str], cwd: Path) -> str:
-    """Tool ko `python -m` se chalao (PATH par depend nahi) aur stdout lautao.
+    """Run a tool with `python -m` (no PATH dependency) and return stdout.
 
-    Ruff, mypy, Bandit findings milne par non-zero exit dete hain, isliye
-    return code ko error nahi maante. Sirf tool na milne par error uthate hain.
+    Ruff, mypy and Bandit exit with a non-zero code when they find something,
+    so that alone is not treated as an error.
     """
     cmd = [sys.executable, "-m", tool, *args]
     try:
         proc = subprocess.run(
-            cmd,
-            cwd=cwd,
-            capture_output=True,
-            text=True,
-            timeout=TOOL_TIMEOUT_SECONDS,
-            encoding="utf-8",
-            errors="replace",
-            env={**os.environ, "PYTHONUTF8": "1"},
+            cmd, cwd=cwd, capture_output=True, text=True, timeout=TOOL_TIMEOUT_SECONDS,
+            encoding="utf-8", errors="replace", env={**os.environ, "PYTHONUTF8": "1"},
         )
     except subprocess.TimeoutExpired as exc:
-        raise AnalysisToolError(
-            f"{tool} {TOOL_TIMEOUT_SECONDS}s mein khatam nahi hua"
-        ) from exc
+        raise AnalysisToolError(f"{tool} {TOOL_TIMEOUT_SECONDS}s timeout exceeded") from exc
     if "No module named" in proc.stderr and tool in proc.stderr:
-        raise AnalysisToolError(f"{tool} install nahi hai: pip install {tool}")
+        raise AnalysisToolError(f"{tool} is not installed: pip install {tool}")
     if proc.returncode not in (0, 1) and not proc.stdout.strip():
-        raise AnalysisToolError(f"{tool} fail hua: {proc.stderr.strip()[-500:]}")
+        raise AnalysisToolError(f"{tool} failed: {proc.stderr.strip()[-500:]}")
     return proc.stdout
 
 
 def _ruff(cwd: Path) -> list[Finding]:
-    # --isolated + --select: version ya local config se result na badle
+    # --isolated + --select: results do not change with local config or version defaults
     out = _run(
         "ruff",
-        [
-            "check",
-            "--isolated",
-            "--select",
-            "E4,E7,E9,F,W",
-            "--output-format",
-            "json",
-            "--no-cache",
-            "--ignore-noqa",
-            FILE_NAME,
-        ],
+        ["check", "--isolated", "--select", "E4,E7,E9,F,W", "--output-format", "json",
+         "--no-cache", "--ignore-noqa", FILE_NAME],
         cwd,
     )
     findings: list[Finding] = []
     for item in json.loads(out or "[]"):
         code = item.get("code") or "ruff"
-        # F (pyflakes) asli bug dikhate hain, baaki style hai
+        # F (pyflakes) marks real bugs, the rest is style
         severity = "medium" if code.startswith(("F", "E9")) else "low"
         findings.append(
             Finding(
@@ -94,15 +76,8 @@ def _ruff(cwd: Path) -> list[Finding]:
 def _mypy(cwd: Path) -> list[Finding]:
     out = _run(
         "mypy",
-        [
-            "--show-error-codes",
-            "--no-error-summary",
-            "--ignore-missing-imports",
-            "--no-color-output",
-            "--cache-dir",
-            os.devnull,
-            FILE_NAME,
-        ],
+        ["--show-error-codes", "--no-error-summary", "--ignore-missing-imports",
+         "--no-color-output", "--cache-dir", os.devnull, FILE_NAME],
         cwd,
     )
     findings: list[Finding] = []
@@ -113,7 +88,7 @@ def _mypy(cwd: Path) -> list[Finding]:
         findings.append(
             Finding(
                 tool="mypy",
-                severity="medium",  # mypy ki output mein severity nahi hoti
+                severity="medium",  # mypy output has no severity
                 line=int(m["line"]),
                 code=m["code"] or "mypy",
                 message=m["msg"],
@@ -142,7 +117,7 @@ def _radon(cwd: Path) -> list[Finding]:
     out = _run("radon", ["cc", "-j", FILE_NAME], cwd)
     findings: list[Finding] = []
     for blocks in json.loads(out or "{}").values():
-        if not isinstance(blocks, list):  # parse error par dict aata hai
+        if not isinstance(blocks, list):  # a parse error returns a dict
             continue
         for b in blocks:
             if b["complexity"] <= COMPLEXITY_LIMIT:
@@ -153,7 +128,7 @@ def _radon(cwd: Path) -> list[Finding]:
                     severity="medium" if b["complexity"] > 20 else "low",
                     line=b["lineno"],
                     code=f"CC{b['complexity']}",
-                    message=f"{b['name']} ki cyclomatic complexity {b['complexity']} hai "
+                    message=f"{b['name']} has cyclomatic complexity {b['complexity']} "
                     f"(limit {COMPLEXITY_LIMIT})",
                 )
             )
@@ -161,11 +136,11 @@ def _radon(cwd: Path) -> list[Finding]:
 
 
 def analyse(code: str) -> list[Finding]:
-    """Code par Ruff, mypy, Bandit aur Radon chalao aur sab findings ek list mein do."""
+    """Run Ruff, mypy, Bandit and Radon on the code and return all findings in one list."""
     try:
         ast.parse(code)
     except SyntaxError as exc:
-        # Syntax galat ho toh baaki tools ka output bekaar hai
+        # With a syntax error the other tools give no useful output
         return [
             Finding(
                 tool="ruff",

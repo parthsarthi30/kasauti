@@ -1,0 +1,117 @@
+{
+  "runs": [
+    {
+      "created_at": "2026-12-13T11:20:05+00:00",
+      "state": {
+        "run_id": "run-7f3a21",
+        "mode": "generate",
+        "spec": "Write second_largest(nums: list[int]) -> int | None that returns the second largest distinct value in a list of integers, and None when no such value exists.",
+        "requirements": [
+          { "id": "R1", "text": "Return the second largest distinct value of the list." },
+          { "id": "R2", "text": "Return None when the list has fewer than two distinct values." },
+          { "id": "R3", "text": "Do not modify the input list." }
+        ],
+        "questions": [],
+        "code": "def second_largest(nums: list[int]) -> int | None:\n    distinct = sorted(set(nums), reverse=True)\n    if len(distinct) < 2:\n        return None\n    return distinct[1]\n",
+        "tests": "from hypothesis import given, strategies as st\nfrom solution import second_largest\n\n\ndef test_r1_basic():\n    assert second_largest([1, 5, 3]) == 3\n\n\ndef test_r1_repeated_max():\n    assert second_largest([5, 5, 3]) == 3\n\n\ndef test_r2_single_element():\n    assert second_largest([7]) is None\n\n\ndef test_r2_empty():\n    assert second_largest([]) is None\n\n\ndef test_r3_input_unchanged():\n    xs = [3, 1, 2]\n    second_largest(xs)\n    assert xs == [3, 1, 2]\n\n\n@given(st.lists(st.integers()))\ndef test_r1_property_not_max(xs):\n    r = second_largest(xs)\n    if r is not None:\n        assert r < max(xs)\n",
+        "test_result": { "passed": 6, "failed": 0, "errors": [], "line_coverage": 100, "branch_coverage": 100, "timed_out": false },
+        "findings": [
+          { "tool": "radon", "severity": "low", "line": 1, "code": "CC11", "message": "second_largest has cyclomatic complexity 11 (limit 10)" }
+        ],
+        "judgements": [
+          { "requirement_id": "R1", "score": 0.95, "reason": "Removes duplicates with set() and sorts in descending order, so a repeated maximum is handled." },
+          { "requirement_id": "R2", "score": 0.92, "reason": "Returns None when there are fewer than two distinct values." },
+          { "requirement_id": "R3", "score": 0.9, "reason": "Only set(nums) is applied, so the input list is not modified." }
+        ],
+        "feedback": "",
+        "iteration": 1,
+        "status": "accepted",
+        "report_md": "# Run run-7f3a21\n\n**Status:** accepted after 1 round\n\n- Tests: 6 passed, 0 failed\n- Coverage: 100% line, 100% branch\n- Findings: 1 low\n- Judge: all requirements >= 0.7\n"
+      }
+    },
+    {
+      "created_at": "2026-12-13T09:02:41+00:00",
+      "state": {
+        "run_id": "run-b81c09",
+        "mode": "generate",
+        "spec": "Write calc(expr: str) -> float that evaluates a simple arithmetic expression with + - * / and parentheses. Raise ValueError for invalid input.",
+        "requirements": [
+          { "id": "R1", "text": "Support + - * / and parentheses with normal precedence." },
+          { "id": "R2", "text": "Raise ValueError for invalid input." },
+          { "id": "R3", "text": "Never execute arbitrary code from the input string." }
+        ],
+        "questions": ["Should division by zero raise ValueError or ZeroDivisionError?"],
+        "code": "def calc(expr: str) -> float:\n    try:\n        return float(eval(expr))\n    except Exception as exc:\n        raise ValueError(str(exc))\n",
+        "tests": "import pytest\nfrom solution import calc\n\n\ndef test_r1_precedence():\n    assert calc('2+3*4') == 14\n\n\ndef test_r1_parentheses():\n    assert calc('(2+3)*4') == 20\n\n\ndef test_r2_invalid():\n    with pytest.raises(ValueError):\n        calc('2+')\n\n\ndef test_r3_no_code_execution():\n    with pytest.raises(ValueError):\n        calc('__import__(\"os\").getcwd()')\n",
+        "test_result": {
+          "passed": 3,
+          "failed": 1,
+          "errors": ["test_r3_no_code_execution - Failed: DID NOT RAISE <class 'ValueError'>\n  solution.py:3: calc('__import__(\"os\").getcwd()') returned a value"],
+          "line_coverage": 100,
+          "branch_coverage": 100,
+          "timed_out": false
+        },
+        "findings": [
+          { "tool": "bandit", "severity": "medium", "line": 3, "code": "B307", "message": "Use of possibly insecure function - consider using safer ast.literal_eval." },
+          { "tool": "mypy", "severity": "medium", "line": 5, "code": "no-untyped-call", "message": "Call to untyped function in typed context" }
+        ],
+        "judgements": [
+          { "requirement_id": "R1", "score": 0.85, "reason": "eval gives the correct operator precedence." },
+          { "requirement_id": "R2", "score": 0.78, "reason": "Converts exceptions into ValueError." },
+          { "requirement_id": "R3", "score": 0.3, "reason": "eval() executes code from the input string, which breaks this requirement." }
+        ],
+        "feedback": "R3 failed: replace eval() with ast or a custom parser. test_r3_no_code_execution failed.",
+        "iteration": 3,
+        "status": "unresolved",
+        "report_md": "# Run run-b81c09\n\n**Status:** unresolved after 3 repair rounds\n\nUnresolved:\n- R3: eval() still used\n"
+      }
+    },
+    {
+      "created_at": "2026-12-13T13:41:18+00:00",
+      "state": {
+        "run_id": "run-c4d9e2",
+        "mode": "evaluate",
+        "spec": "(draft from code) normalize_phone(raw: str) -> str strips spaces, dashes and brackets and returns digits with a leading +91 if missing.",
+        "requirements": [
+          { "id": "R1", "text": "Remove spaces, dashes and brackets from the number." },
+          { "id": "R2", "text": "Add +91 prefix when the number has no country code." }
+        ],
+        "questions": ["Should the leading 0 be removed from numbers such as 098...?", "Should numbers with fewer than 10 digits be treated as invalid?"],
+        "code": "import re\n\n\ndef normalize_phone(raw: str) -> str:\n    digits = re.sub(r'[^0-9+]', '', raw)\n    if not digits.startswith('+'):\n        digits = '+91' + digits\n    return digits\n",
+        "tests": "",
+        "test_result": null,
+        "findings": [],
+        "judgements": [],
+        "feedback": "",
+        "iteration": 0,
+        "status": "running",
+        "report_md": ""
+      }
+    },
+    {
+      "created_at": "2026-12-12T16:55:30+00:00",
+      "state": {
+        "run_id": "run-a02f77",
+        "mode": "evaluate",
+        "spec": "is_palindrome(s: str) -> bool ignores case and non-alphanumeric characters.",
+        "requirements": [
+          { "id": "R1", "text": "Ignore case when comparing." },
+          { "id": "R2", "text": "Ignore non-alphanumeric characters." }
+        ],
+        "questions": [],
+        "code": "def is_palindrome(s: str) -> bool:\n    t = [c.lower() for c in s if c.isalnum()]\n    return t == t[::-1]\n",
+        "tests": "from solution import is_palindrome\n\n\ndef test_r1_case():\n    assert is_palindrome('Aba')\n\n\ndef test_r2_punctuation():\n    assert is_palindrome('A man, a plan, a canal: Panama')\n",
+        "test_result": { "passed": 2, "failed": 0, "errors": [], "line_coverage": 100, "branch_coverage": 100, "timed_out": false },
+        "findings": [],
+        "judgements": [
+          { "requirement_id": "R1", "score": 0.97, "reason": "Compares in lower case using lower()." },
+          { "requirement_id": "R2", "score": 0.96, "reason": "isalnum() removes all other characters." }
+        ],
+        "feedback": "",
+        "iteration": 0,
+        "status": "accepted",
+        "report_md": "# Run run-a02f77\n\nEvaluation: all checks passed.\n"
+      }
+    }
+  ]
+}

@@ -38,7 +38,7 @@ def test_clean_code_has_no_findings():
 
 def test_eval_gives_bandit_finding():
     f = [x for x in analyse(EVIL) if x["tool"] == "bandit"]
-    assert f, "Bandit finding aani chahiye"
+    assert f, "expected a Bandit finding"
     assert f[0]["code"] == "B307"
     assert f[0]["severity"] in ("low", "medium", "high")
     assert f[0]["line"] == 3
