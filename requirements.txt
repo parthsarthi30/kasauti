@@ -1,0 +1,16 @@
+langgraph
+langchain
+langchain-groq
+langchain-google-genai
+langchain-ollama
+python-dotenv
+pytest
+pytest-cov
+hypothesis
+ruff
+mypy
+radon
+bandit
+fastapi
+uvicorn
+deepeval
