@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ACCEPT_THRESHOLD, getRun } from '../api'
 import { ModeChip, Ring, StatusChip } from '../components'
+import ToolsUsed from '../ToolsUsed'
 
 // Display only. The router (C10) makes the real accept or reject decision, plan section 2.4.
 function acceptChecks(s) {
@@ -196,6 +197,8 @@ export default function RunPage() {
         <Checks state={state} />
         <Tests result={state.test_result} />
       </div>
+
+      <ToolsUsed state={state} />
 
       <Requirements reqs={state.requirements} judgements={state.judgements} />
 
