@@ -1,4 +1,6 @@
 import os
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from dotenv import load_dotenv
 
@@ -11,8 +13,24 @@ class LLMError(Exception):
     """A readable error that never contains the API key."""
 
 
+# Set for one run by the API, so a user's key reaches every LLM call
+# without ever being part of State.
+_credentials: ContextVar[tuple] = ContextVar("llm_credentials", default=(None, None))
+
+
+@contextmanager
+def use_credentials(api_key: str | None = None, provider: str | None = None):
+    token = _credentials.set((api_key, provider))
+    try:
+        yield
+    finally:
+        _credentials.reset(token)
+
+
 def select_provider(api_key: str | None = None, provider: str | None = None):
     """Return (provider, model, key). A key given by the user wins over .env."""
+    if api_key is None and provider is None:
+        api_key, provider = _credentials.get()
     order = os.getenv("LLM_PROVIDER_ORDER", "groq,gemini,ollama").split(",")
     order = [name.strip().lower() for name in order if name.strip()]
     if provider:

@@ -170,10 +170,10 @@ def build_workflow(nodes: Nodes | None = None):
     return builder.compile()
 
 
-def run_workflow(spec: str, code: str = "", on_step=None) -> State:
-    """Run one job. Passing code switches to evaluate mode."""
-    state: State = {
-        "run_id": uuid.uuid4().hex[:12],
+def new_state(spec: str, code: str = "", run_id: str | None = None) -> State:
+    """The state of a run before any step. Passing code means evaluate mode."""
+    return {
+        "run_id": run_id or uuid.uuid4().hex[:12],
         "mode": "evaluate" if code else "generate",
         "spec": spec,
         "requirements": [],
@@ -188,12 +188,25 @@ def run_workflow(spec: str, code: str = "", on_step=None) -> State:
         "status": "running",
         "report_md": "",
     }
+
+
+def run_workflow(
+    spec: str,
+    code: str = "",
+    on_step=None,
+    run_id: str | None = None,
+    on_state=None,
+) -> State:
+    """Run one job. Passing code switches to evaluate mode."""
+    state = new_state(spec, code, run_id)
     final = state
     for kind, chunk in build_workflow().stream(
         state, {"recursion_limit": 50}, stream_mode=["updates", "values"]
     ):
         if kind == "values":
             final = chunk
+            if on_state:
+                on_state(final)
         elif on_step:
             for node in chunk:
                 on_step(node)

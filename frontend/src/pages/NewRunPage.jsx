@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { startRun } from '../api'
+import { draftSpec, startRun } from '../api'
 import { useSettings } from '../settings'
 
 export default function NewRunPage() {
@@ -13,7 +13,7 @@ export default function NewRunPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  const ready = mode === 'generate' ? spec.trim() : code.trim()
+  const ready = spec.trim() && (mode === 'generate' || code.trim())
 
   function onFile(e) {
     const file = e.target.files?.[0]
@@ -24,6 +24,17 @@ export default function NewRunPage() {
     const reader = new FileReader()
     reader.onload = () => setCode(String(reader.result))
     reader.readAsText(file)
+  }
+
+  async function draft() {
+    setBusy(true)
+    setError('')
+    try {
+      setSpec(await draftSpec({ code, provider, apiKey }))
+    } catch (err) {
+      setError(err.message)
+    }
+    setBusy(false)
   }
 
   async function submit(e) {
@@ -45,8 +56,6 @@ export default function NewRunPage() {
         <h2>Start a run</h2>
         <p>Generate new code, or evaluate your existing code.</p>
       </div>
-
-      <p className="banner">Mock mode: the backend is not connected yet (C12), so Start opens a sample run.</p>
 
       <div className="card">
         <div className="form-row">
@@ -70,14 +79,17 @@ export default function NewRunPage() {
 
         <div className="form-row">
           <label htmlFor="spec">
-            Specification {mode === 'evaluate' && <span className="muted">(optional)</span>}
+            Specification
           </label>
           <textarea
             id="spec" className="inset" value={spec} onChange={(e) => setSpec(e.target.value)}
             placeholder={'Describe the task, function signature, constraints and at least one example.\n\nExample: Write second_largest(nums: list[int]) -> int | None ...'}
           />
           {mode === 'evaluate' && (
-            <p className="hint">Without a specification, Kasauti drafts one from the code and asks you to confirm it.</p>
+            <>
+              <p className="hint">No specification? Draft one from your code, then check it: a draft repeats any mistake the code has.</p>
+              <button type="button" className="btn" onClick={draft} disabled={!code.trim() || busy}>Draft from code</button>
+            </>
           )}
         </div>
 

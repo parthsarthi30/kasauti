@@ -1,33 +1,31 @@
-// Mock data for now. In C12, replace these three functions with fetch() calls:
-//   listRuns  -> GET  /runs
-//   getRun    -> GET  /runs/{id}
-//   startRun  -> POST /runs
-import mock from './mock.json'
-
-const delay = (v) => new Promise((r) => setTimeout(() => r(v), 120))
-
+// Calls to the FastAPI backend. In development, Vite forwards /api to port 8000.
 export const ACCEPT_THRESHOLD = 0.7 // plan section 2.4
 
-export function listRuns() {
-  return delay(
-    mock.runs.map(({ created_at, state }) => ({
-      run_id: state.run_id,
-      created_at,
-      mode: state.mode,
-      status: state.status,
-      spec_preview: state.spec.slice(0, 80),
-    })),
-  )
+async function call(path, body) {
+  const options = body && {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }
+  const res = await fetch(`/api${path}`, options)
+  const data = await res.json().catch(() => null)
+  if (!res.ok) {
+    throw new Error(
+      typeof data?.detail === 'string' ? data.detail : `Request failed (${res.status}). Is the backend running?`,
+    )
+  }
+  return data
 }
 
-export async function getRun(runId) {
-  const hit = mock.runs.find((r) => r.state.run_id === runId)
-  if (!hit) throw new Error(`Run ${runId} not found`)
-  return delay(hit.state)
-}
+export const listRuns = () => call('/runs')
+export const getRun = (runId) => call(`/runs/${encodeURIComponent(runId)}`)
 
 // payload: { mode, spec, filename, code, provider, apiKey }
-// The mock only returns the id of one run. apiKey is never stored.
-export async function startRun() {
-  return delay(mock.runs[0].state.run_id)
+export async function startRun(payload) {
+  return (await call('/runs', { ...payload, apiKey: payload.apiKey || null })).run_id
+}
+
+// payload: { code, provider, apiKey }
+export async function draftSpec(payload) {
+  return (await call('/draft-spec', { ...payload, apiKey: payload.apiKey || null })).spec
 }

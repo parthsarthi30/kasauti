@@ -5,7 +5,7 @@ import { ModeChip, Ring, StatusChip } from '../components'
 
 // Display only. The router (C10) makes the real accept or reject decision, plan section 2.4.
 function acceptChecks(s) {
-  const waiting = s.status === 'running' && !s.test_result
+  const waiting = !s.test_result
   const t = s.test_result
   return [
     {
@@ -146,7 +146,20 @@ export default function RunPage() {
 
   useEffect(() => {
     setState(null); setError('')
-    getRun(id).then(setState).catch((e) => setError(e.message))
+    let stopped = false
+    let timer
+    async function poll() {
+      try {
+        const run = await getRun(id)
+        if (stopped) return
+        setState(run)
+        if (run.status === 'running') timer = setTimeout(poll, 2000)
+      } catch (e) {
+        if (!stopped) setError(e.message)
+      }
+    }
+    poll()
+    return () => { stopped = true; clearTimeout(timer) }
   }, [id])
 
   if (error) return <p className="banner" role="alert">{error}</p>
@@ -166,6 +179,11 @@ export default function RunPage() {
         </div>
         <p>{state.spec}</p>
       </div>
+
+      {state.status === 'running' && (
+        <p className="banner" role="status">Working... {state.step ? `last finished step: ${state.step}` : 'starting'}</p>
+      )}
+      {state.error && <p className="banner" role="alert">The run stopped. {state.error}</p>}
 
       {state.questions.length > 0 && (
         <div className="card">
