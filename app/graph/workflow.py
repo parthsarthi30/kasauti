@@ -37,6 +37,7 @@ def default_nodes() -> Nodes:
     from app.graph.nodes.judge import judge_code
     from app.graph.nodes.test_writer import write_tests
     from app.sandbox.runner import run_tests
+    from app.report import build_report
 
     def run_tests_node(state: State) -> dict:
         result = run_tests(state["code"], state["tests"])
@@ -46,12 +47,7 @@ def default_nodes() -> Nodes:
         return {"findings": analyse(state["code"])}
 
     def report_node(state: State) -> dict:
-        try:
-            from app.report import build_report
-
-            return {"report_md": build_report(state)}
-        except ImportError:
-            return {"report_md": ""}
+        return {"report_md": build_report(state)}
 
     return Nodes(
         analyse=analyse_spec,
@@ -216,6 +212,7 @@ def main() -> None:
     state = run_workflow(spec, code, on_step=lambda node: print(f"done: {node}"))
 
     Path("test_solution.py").write_text(state["tests"], encoding="utf-8")
+    Path("report.md").write_text(state["report_md"], encoding="utf-8")
     if state["mode"] == "generate":
         Path("solution.py").write_text(state["code"], encoding="utf-8")
 
