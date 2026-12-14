@@ -1,0 +1,2 @@
+Write a function add(a, b) that returns the sum of two integers.
+It must raise ValueError if either number is negative.
